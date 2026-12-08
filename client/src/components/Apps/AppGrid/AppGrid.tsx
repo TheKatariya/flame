@@ -1,10 +1,12 @@
 import { useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 
-import { Category } from '../../../interfaces';
+import { App, Category } from '../../../interfaces';
+import { sortData } from '../../../utility';
 import { State } from '../../../store/reducers';
 import { Message } from '../../UI';
 import { AppCard } from '../AppCard/AppCard';
+import { AppTile } from '../AppTile/AppTile';
 import classes from './AppGrid.module.css';
 
 interface Props {
@@ -28,6 +30,38 @@ export const AppGrid = (props: Props): JSX.Element => {
 
   const shouldBeShown = (category: Category) => {
     return !config.hideEmptyCategories || category.apps.length > 0 || !fromHomepage
+  }
+
+  // Home page: no categories, just one alphabetical wall of big icons
+  if (fromHomepage) {
+    const seen = new Set<number>();
+    const tiles = sortData<App>(
+      categories.flatMap((c) => c.apps).filter((a) => {
+        if (seen.has(a.id)) return false;
+        seen.add(a.id);
+        return true;
+      }),
+      'name'
+    );
+
+    if (tiles.length) {
+      return (
+        <div className={classes.TileGrid}>
+          {tiles.map((app) => (
+            <AppTile app={app} key={`tile-${app.id}`} />
+          ))}
+        </div>
+      );
+    }
+
+    return searching ? (
+      <Message>No apps match your search criteria</Message>
+    ) : (
+      <Message>
+        You don't have any apps. You can add a new one from{' '}
+        <Link to="/applications">/applications</Link> menu
+      </Message>
+    );
   }
 
   let apps: JSX.Element;

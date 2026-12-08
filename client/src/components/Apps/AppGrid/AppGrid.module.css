@@ -20,3 +20,10 @@
     grid-template-columns: repeat(4, 1fr);
   }
 }
+
+/* Home page favorites wall: big icons that wrap onto as many rows as needed */
+.TileGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(110px, 1fr));
+  gap: 6px;
+}
