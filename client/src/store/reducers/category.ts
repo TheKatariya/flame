@@ -37,7 +37,10 @@ export const categoriesReducer = <T extends CategoriesState>(
 
       return {
         ...state,
-        categories: [...state.categories, { ...action.payload, apps: [], bookmarks: [] }],
+        categories: sortData<Category>(
+          [...state.categories, { ...action.payload, apps: [], bookmarks: [] }],
+          'name'
+        ),
       };
     }
 
@@ -86,14 +89,17 @@ export const categoriesReducer = <T extends CategoriesState>(
 
       return {
         ...state,
-        categories: [
-          ...state.categories.slice(0, categoryIdx),
-          {
-            ...action.payload,
-            bookmarks: [...state.categories[categoryIdx].bookmarks],
-          },
-          ...state.categories.slice(categoryIdx + 1),
-        ],
+        categories: sortData<Category>(
+          [
+            ...state.categories.slice(0, categoryIdx),
+            {
+              ...action.payload,
+              bookmarks: [...state.categories[categoryIdx].bookmarks],
+            },
+            ...state.categories.slice(categoryIdx + 1),
+          ],
+          'name'
+        ),
       };
     }
 

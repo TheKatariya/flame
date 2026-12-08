@@ -28,3 +28,9 @@
 .HomeSpace {
   height: 20px;
 }
+
+.TopBar {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}

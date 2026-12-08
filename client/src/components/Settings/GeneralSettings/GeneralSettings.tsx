@@ -75,21 +75,6 @@ export const GeneralSettings = (): JSX.Element => {
       >
         {/* === GENERAL OPTIONS === */}
         <SettingsHeadline text="General" />
-        {/* SORT TYPE */}
-        <InputGroup>
-          <label htmlFor="useOrdering">Sorting type</label>
-          <select
-            id="useOrdering"
-            name="useOrdering"
-            value={formData.useOrdering}
-            onChange={(e) => inputChangeHandler(e)}
-          >
-            <option value="createdAt">By creation date</option>
-            <option value="name">Alphabetical order</option>
-            <option value="orderId">Custom order</option>
-          </select>
-        </InputGroup>
-
         {/* === APPS OPTIONS === */}
         <SettingsHeadline text="Apps" />
         {/* PIN APPS */}

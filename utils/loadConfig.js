@@ -12,6 +12,9 @@ const loadConfig = async () => {
   const config = await readFile('data/config.json', 'utf-8');
   const parsedConfig = JSON.parse(config);
 
+  // Fork change: everything is always sorted alphabetically
+  parsedConfig.useOrdering = 'name';
+
   return parsedConfig;
 };
 

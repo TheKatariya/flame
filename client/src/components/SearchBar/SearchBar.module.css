@@ -15,3 +15,13 @@
   opacity: 1;
   outline: none;
 }
+
+.SearchContainer {
+  flex: 1;
+  min-width: 0;
+}
+
+.SearchBar::placeholder {
+  color: var(--color-primary);
+  opacity: 0.6;
+}

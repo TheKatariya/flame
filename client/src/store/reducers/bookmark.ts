@@ -30,7 +30,10 @@ export const bookmarksReducer = (
 
       const targetCategory = {
         ...state.categories[categoryIdx],
-        bookmarks: [...state.categories[categoryIdx].bookmarks, action.payload],
+        bookmarks: sortData<Bookmark>(
+          [...state.categories[categoryIdx].bookmarks, action.payload],
+          'name'
+        ),
       };
 
       return {
@@ -78,11 +81,14 @@ export const bookmarksReducer = (
 
       const targetCategory = {
         ...state.categories[categoryIdx],
-        bookmarks: [
-          ...state.categories[categoryIdx].bookmarks.slice(0, bookmarkIdx),
-          action.payload,
-          ...state.categories[categoryIdx].bookmarks.slice(bookmarkIdx + 1),
-        ],
+        bookmarks: sortData<Bookmark>(
+          [
+            ...state.categories[categoryIdx].bookmarks.slice(0, bookmarkIdx),
+            action.payload,
+            ...state.categories[categoryIdx].bookmarks.slice(bookmarkIdx + 1),
+          ],
+          'name'
+        ),
       };
 
       return {

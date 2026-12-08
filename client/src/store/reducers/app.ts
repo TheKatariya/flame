@@ -30,7 +30,10 @@ export const appsReducer = (
 
       const targetCategory = {
         ...state.categories[categoryIdx],
-        apps: [...state.categories[categoryIdx].apps, action.payload],
+        apps: sortData<App>(
+          [...state.categories[categoryIdx].apps, action.payload],
+          'name'
+        ),
       };
 
       return {
@@ -78,11 +81,14 @@ export const appsReducer = (
 
       const targetCategory = {
         ...state.categories[categoryIdx],
-        apps: [
-          ...state.categories[categoryIdx].apps.slice(0, appIdx),
-          action.payload,
-          ...state.categories[categoryIdx].apps.slice(appIdx + 1),
-        ],
+        apps: sortData<App>(
+          [
+            ...state.categories[categoryIdx].apps.slice(0, appIdx),
+            action.payload,
+            ...state.categories[categoryIdx].apps.slice(appIdx + 1),
+          ],
+          'name'
+        ),
       };
 
       return {

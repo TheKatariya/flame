@@ -1,117 +1,57 @@
 import { KeyboardEvent, useEffect, useRef } from 'react';
-import { useDispatch, useSelector } from 'react-redux';
-import { bindActionCreators } from 'redux';
+import { useSelector } from 'react-redux';
 
-import { Category } from '../../interfaces';
-import { actionCreators } from '../../store';
 import { State } from '../../store/reducers';
-import { redirectUrl, searchParser, urlParser } from '../../utility';
+import { redirectUrl } from '../../utility';
 import classes from './SearchBar.module.css';
 
-// Redux
-// Typescript
-// CSS
-// Utils
 interface Props {
   setLocalSearch: (query: string) => void;
-  appSearchResult: Category[] | null;
-  bookmarkSearchResult: Category[] | null;
+  // URL of the first match shown on the page (Enter opens it)
+  firstResultUrl: string | null;
+  sameTab: boolean;
 }
 
+/**
+ * Live filter for the apps and bookmarks on the page.
+ * Every keystroke narrows the list below; it never searches the web.
+ */
 export const SearchBar = (props: Props): JSX.Element => {
   const { config, loading } = useSelector((state: State) => state.config);
+  const { setLocalSearch, firstResultUrl, sameTab } = props;
 
-  const dispatch = useDispatch();
-  const { createNotification } = bindActionCreators(actionCreators, dispatch);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  const { setLocalSearch, appSearchResult, bookmarkSearchResult } = props;
+  const clearSearch = () => {
+    if (inputRef.current) inputRef.current.value = '';
+    setLocalSearch('');
+  };
 
-  const inputRef = useRef<HTMLInputElement>(document.createElement('input'));
-
-  // Search bar autofocus
+  // Autofocus
   useEffect(() => {
     if (!loading && !config.disableAutofocus) {
-      inputRef.current.focus();
+      inputRef.current?.focus();
     }
-  }, [config]);
+  }, [config, loading]);
 
-  // Listen for keyboard events outside of search bar
+  // Escape clears the filter anywhere, "`" jumps to the search bar
   useEffect(() => {
-    const keyOutsideFocus = (e: any) => {
-      const { key } = e as KeyboardEvent;
-
-      if (key === 'Escape') {
+    const keyOutsideFocus = (e: globalThis.KeyboardEvent) => {
+      if (e.key === 'Escape') {
         clearSearch();
-      } else if (document.activeElement !== inputRef.current) {
-        if (key === '`') {
-          inputRef.current.focus();
-          clearSearch();
-        }
+      } else if (e.key === '`' && document.activeElement !== inputRef.current) {
+        inputRef.current?.focus();
+        clearSearch();
       }
     };
 
     window.addEventListener('keyup', keyOutsideFocus);
-
     return () => window.removeEventListener('keyup', keyOutsideFocus);
   }, []);
 
-  const clearSearch = () => {
-    inputRef.current.value = '';
-    setLocalSearch('');
-  };
-
-  const searchHandler = (e: KeyboardEvent<HTMLInputElement>) => {
-    const {
-      isLocal,
-      encodedURL,
-      primarySearch,
-      secondarySearch,
-      isURL,
-      sameTab,
-      rawQuery,
-    } = searchParser(inputRef.current.value);
-
-    if (isLocal) {
-      setLocalSearch(encodedURL);
-    }
-
-    if (e.code === 'Enter' || e.code === 'NumpadEnter') {
-      if (!primarySearch.prefix) {
-        // Prefix not found -> emit notification
-        createNotification({
-          title: 'Error',
-          message: 'Prefix not found',
-        });
-      } else if (isURL) {
-        // URL or IP passed -> redirect
-        const url = urlParser(inputRef.current.value)[1];
-        redirectUrl(url, sameTab);
-      } else if (isLocal) {
-        // Local query -> redirect if at least 1 result found
-        if (appSearchResult?.[0]?.apps?.length) {
-          redirectUrl(appSearchResult[0].apps[0].url, sameTab);
-        } else if (bookmarkSearchResult?.[0]?.bookmarks?.length) {
-          redirectUrl(bookmarkSearchResult[0].bookmarks[0].url, sameTab);
-        } else {
-          // no local results -> search the internet with the default search provider if query is not empty
-          if (!/^ *$/.test(rawQuery)) {
-            let template = primarySearch.template;
-
-            if (primarySearch.prefix === 'l') {
-              template = secondarySearch.template;
-            }
-
-            const url = `${template}${encodedURL}`;
-            redirectUrl(url, sameTab);
-          }
-        }
-      } else {
-        // Valid query -> redirect to search results
-        const url = `${primarySearch.template}${encodedURL}`;
-        redirectUrl(url, sameTab);
-      }
-    } else if (e.code === 'Escape') {
-      clearSearch();
+  const keyHandler = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' && firstResultUrl) {
+      redirectUrl(firstResultUrl, sameTab);
     }
   };
 
@@ -121,7 +61,11 @@ export const SearchBar = (props: Props): JSX.Element => {
         ref={inputRef}
         type="text"
         className={classes.SearchBar}
-        onKeyUp={(e) => searchHandler(e)}
+        placeholder="Filter apps and bookmarks…"
+        autoComplete="off"
+        spellCheck={false}
+        onChange={(e) => setLocalSearch(e.target.value.trim())}
+        onKeyDown={keyHandler}
         onDoubleClick={clearSearch}
       />
     </div>

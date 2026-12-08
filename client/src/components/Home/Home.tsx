@@ -1,18 +1,18 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { useDispatch, useSelector } from 'react-redux';
 import { Link } from 'react-router-dom';
 import { bindActionCreators } from 'redux';
 
-import { Category } from '../../interfaces';
 import { actionCreators } from '../../store';
 import { State } from '../../store/reducers';
 import { escapeRegex } from '../../utility';
 import { AppGrid } from '../Apps/AppGrid/AppGrid';
 import { BookmarkGrid } from '../Bookmarks/BookmarkGrid/BookmarkGrid';
 import { SearchBar } from '../SearchBar/SearchBar';
-import { Icon, Message, SectionHeadline, Spinner } from '../UI';
+import { Message, SectionHeadline, Spinner } from '../UI';
 import { Container } from '../UI/Layout/Layout';
 import { Header } from './Header/Header';
+import { Menu } from './Menu/Menu';
 import classes from './Home.module.css';
 
 export const Home = (): JSX.Element => {
@@ -29,12 +29,8 @@ export const Home = (): JSX.Element => {
     dispatch
   );
 
-  // Local search query
-  const [localSearch, setLocalSearch] = useState<null | string>(null);
-  const [appSearchResult, setAppSearchResult] = useState<null | Category[]>(null);
-  const [bookmarkSearchResult, setBookmarkSearchResult] = useState<
-    null | Category[]
-  >(null);
+  // Live filter text
+  const [localSearch, setLocalSearch] = useState<string>('');
 
   // Load apps and bookmarks
   useEffect(() => {
@@ -43,57 +39,65 @@ export const Home = (): JSX.Element => {
     }
   }, []);
 
-  useEffect(() => {
-    if (localSearch) {
-      // Search through apps
-      setAppSearchResult([
-        ...appCategories.filter(({ name }) =>
-          new RegExp(escapeRegex(localSearch), 'i').test(name)
-        ),
-      ]);
-
-      // Search through apps
-      const appCategory = { ...appCategories[0] };
-
-      appCategory.name = 'Search Results';
-      appCategory.apps = appCategories
-        .map(({ apps }) => apps)
-        .flat()
-        .filter(({ name, url, description }) =>
-          new RegExp(escapeRegex(localSearch), 'i').test(`${name} ${url} ${description}`)
-        );
-
-        setAppSearchResult([appCategory]);
-
-      // Search through bookmarks
-      const bookmarkCategory = { ...bookmarkCategories[0] };
-
-      bookmarkCategory.name = 'Search Results';
-      bookmarkCategory.bookmarks = bookmarkCategories
-        .map(({ bookmarks }) => bookmarks)
-        .flat()
-        .filter(({ name, url }) =>
-          new RegExp(escapeRegex(localSearch), 'i').test(`${name} ${url}`)
-        );
-
-      setBookmarkSearchResult([bookmarkCategory]);
-    } else {
-      setAppSearchResult(null);
-      setBookmarkSearchResult(null);
+  // Filter every category (not just pinned ones) as the user types.
+  // A category whose own name matches shows all of its items.
+  const { appSearchResult, bookmarkSearchResult } = useMemo(() => {
+    if (!localSearch) {
+      return { appSearchResult: null, bookmarkSearchResult: null };
     }
-  }, [localSearch]);
+
+    const matches = (text: string) =>
+      new RegExp(escapeRegex(localSearch), 'i').test(text);
+
+    const appResult = appCategories
+      .map((category) => ({
+        ...category,
+        apps: matches(category.name)
+          ? category.apps
+          : category.apps.filter(({ name, url, description }) =>
+              matches(`${name} ${url} ${description}`)
+            ),
+      }))
+      .filter((category) => category.apps.length > 0);
+
+    const bookmarkResult = bookmarkCategories
+      .map((category) => ({
+        ...category,
+        bookmarks: matches(category.name)
+          ? category.bookmarks
+          : category.bookmarks.filter(({ name, url }) =>
+              matches(`${name} ${url}`)
+            ),
+      }))
+      .filter((category) => category.bookmarks.length > 0);
+
+    return { appSearchResult: appResult, bookmarkSearchResult: bookmarkResult };
+  }, [localSearch, appCategories, bookmarkCategories]);
+
+  // Enter in the search bar opens the first visible match
+  const firstResultUrl =
+    appSearchResult?.[0]?.apps?.[0]?.url ||
+    bookmarkSearchResult?.[0]?.bookmarks?.[0]?.url ||
+    null;
+
+  const searching = !!localSearch;
+  const noResults =
+    searching && !appSearchResult?.length && !bookmarkSearchResult?.length;
 
   return (
     <Container>
-      {!config.hideSearch ? (
-        <SearchBar
-          setLocalSearch={setLocalSearch}
-          appSearchResult={appSearchResult}
-          bookmarkSearchResult={bookmarkSearchResult}
-        />
-      ) : (
-        <div></div>
-      )}
+      <div className={classes.TopBar}>
+        {!config.hideSearch ? (
+          <SearchBar
+            setLocalSearch={setLocalSearch}
+            firstResultUrl={firstResultUrl}
+            sameTab={config.searchSameTab}
+          />
+        ) : (
+          <div style={{ flex: 1 }}></div>
+        )}
+        <Menu />
+      </div>
 
       <Header />
 
@@ -108,7 +112,10 @@ export const Home = (): JSX.Element => {
         <></>
       )}
 
-      {!config.hideApps && (isAuthenticated || appCategories.some((a) => a.isPinned)) ? (
+      {!config.hideApps &&
+      !noResults &&
+      (!searching || !!appSearchResult?.length) &&
+      (searching || isAuthenticated || appCategories.some((a) => a.isPinned)) ? (
         <Fragment>
           <SectionHeadline title="Applications" link="/applications" />
           {appsLoading ? (
@@ -121,7 +128,7 @@ export const Home = (): JSX.Element => {
                   : appSearchResult
               }
               totalCategories={appCategories.length}
-              searching={!!localSearch}
+              searching={searching}
               fromHomepage={true}
             />
           )}
@@ -131,7 +138,10 @@ export const Home = (): JSX.Element => {
         <></>
       )}
 
-      {!config.hideBookmarks && (isAuthenticated || bookmarkCategories.some((c) => c.isPinned)) ? (
+      {!config.hideBookmarks &&
+      !noResults &&
+      (!searching || !!bookmarkSearchResult?.length) &&
+      (searching || isAuthenticated || bookmarkCategories.some((c) => c.isPinned)) ? (
         <Fragment>
           <SectionHeadline title="Bookmarks" link="/bookmarks" />
           {bookmarksLoading ? (
@@ -144,7 +154,7 @@ export const Home = (): JSX.Element => {
                   : bookmarkSearchResult
               }
               totalCategories={bookmarkCategories.length}
-              searching={!!localSearch}
+              searching={searching}
               fromHomepage={true}
             />
           )}
@@ -153,9 +163,7 @@ export const Home = (): JSX.Element => {
         <></>
       )}
 
-      <Link to="/settings" className={classes.SettingsButton}>
-        <Icon icon="mdiCog" color="var(--color-background)" />
-      </Link>
+      {noResults && <Message>Nothing matches “{localSearch}”</Message>}
     </Container>
   );
 };
